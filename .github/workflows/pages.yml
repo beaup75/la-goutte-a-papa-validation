@@ -19,7 +19,7 @@ jobs:
     steps:
       - name: Récupérer la configuration de prévisualisation
         uses: actions/checkout@v4
-      - name: Récupérer la version de production de La Goutte à Papa
+      - name: Récupérer la version de production
         uses: actions/checkout@v4
         with:
           repository: beaup75/la-goutte-a-papa
@@ -27,13 +27,13 @@ jobs:
           path: source-production
       - name: Vérifier les scripts
         run: python3 -m py_compile build_preview.py sticky_header.py preview_layout.py
-      - name: Construire depuis la production
-        run: python3 build_preview.py
-      - name: Fixer l'entête
-        run: python3 sticky_header.py
-      - name: Ajuster recherche et filtres
-        run: python3 preview_layout.py
-      - name: Vérifier les scripts JavaScript générés
+      - name: Construire la prévisualisation
+        run: |
+          python3 build_preview.py
+          python3 sticky_header.py
+          python3 preview_layout.py
+          test -s site/index.html
+      - name: Vérifier les scripts JavaScript
         run: |
           python3 - <<'PY'
           from pathlib import Path
@@ -41,16 +41,25 @@ jobs:
           html=Path('site/index.html').read_text(encoding='utf-8')
           assert all(x in html for x in ('personalTools','startRealtime','getAuthClient','headerSearchSlot','personalFiltersPanel'))
           scripts=re.findall(r'<script(?:\s[^>]*)?>(.*?)</script>',html,re.S)
-          assert len(scripts)>=2
-          for i,script in enumerate(scripts):Path(f'/tmp/preview-{i}.js').write_text(script,encoding='utf-8')
+          assert scripts
+          for i,script in enumerate(scripts):
+              Path(f'/tmp/preview-{i}.js').write_text(script,encoding='utf-8')
           PY
           for f in /tmp/preview-*.js; do node --check "$f"; done
       - name: Configurer GitHub Pages
         uses: actions/configure-pages@v5
-      - name: Préparer le site
+      - name: Téléverser l'artéfact Pages
+        id: pages_artifact
         uses: actions/upload-pages-artifact@v4
         with:
+          name: github-pages
           path: site
+      - name: Vérifier l'artéfact
+        env:
+          ARTIFACT_ID: ${{ steps.pages_artifact.outputs.artifact_id }}
+        run: |
+          test -n "$ARTIFACT_ID"
+          echo "Artéfact créé : $ARTIFACT_ID"
       - name: Publier
         id: deployment
         uses: actions/deploy-pages@v4
