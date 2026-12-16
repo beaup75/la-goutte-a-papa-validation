@@ -1,4 +1,4 @@
-"""Construit la prévisualisation depuis la branche validation, avec extensions personnelles."""
+"""Construit la prévisualisation depuis validation, avec fonctions personnelles."""
 from pathlib import Path
 source = Path('source-validation')
 html = (source / 'index.html').read_text(encoding='utf-8')
@@ -17,7 +17,8 @@ notice = ('<div role="status" style="position:sticky;top:0;z-index:10;'
           'color:#603a12;border-bottom:2px solid #a36a2a;'
           'font:600 13px system-ui,sans-serif">'
           '🟡 VALIDATION : recettes familiales partagées avec la production. '
-          'Collections et notes personnelles locales à cet appareil.'</n          '</div>')
+          'Collections et notes personnelles locales à cet appareil.'
+          '</div>')
 html = html.replace('<body>', '<body>' + notice, 1)
 output = Path('site')
 output.mkdir(exist_ok=True)
