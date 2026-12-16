@@ -26,12 +26,13 @@ jobs:
           ref: main
           path: source-production
       - name: Vérifier les scripts
-        run: python3 -m py_compile build_preview.py sticky_header.py preview_layout.py preview_verify.py
+        run: python3 -m py_compile build_preview.py sticky_header.py preview_layout.py preview_brand_cleanup.py preview_verify.py
       - name: Construire la prévisualisation
         run: |
           python3 build_preview.py
           python3 sticky_header.py
           python3 preview_layout.py
+          python3 preview_brand_cleanup.py
           python3 preview_verify.py
           test -s site/index.html
       - name: Vérifier les scripts JavaScript
@@ -40,7 +41,8 @@ jobs:
           from pathlib import Path
           import re
           html=Path('site/index.html').read_text(encoding='utf-8')
-          assert all(x in html for x in ('personalTools','startRealtime','getAuthClient','headerSearchSlot','personalFiltersPanel','VALIDATION UI 2026-12-16 B'))
+          assert all(x in html for x in ('Mes recettes préférées','🍸','personalTools','startRealtime','getAuthClient','headerSearchSlot','personalFiltersPanel','VALIDATION UI 2026-12-16 B'))
+          assert '#private #personalTools{display:none!important}' in html
           scripts=re.findall(r'<script(?:\s[^>]*)?>(.*?)</script>',html,re.S)
           assert scripts
           for i,script in enumerate(scripts):Path(f'/tmp/preview-{i}.js').write_text(script,encoding='utf-8')
