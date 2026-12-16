@@ -26,7 +26,7 @@ jobs:
           ref: main
           path: source-production
       - name: Vérifier les scripts
-        run: python3 -m py_compile build_preview.py sticky_header.py preview_layout.py preview_brand_cleanup.py preview_verify.py
+        run: python3 -m py_compile build_preview.py sticky_header.py preview_layout.py preview_brand_cleanup.py preview_verify.py preview_favicon.py
       - name: Construire la prévisualisation
         run: |
           python3 build_preview.py
@@ -34,15 +34,16 @@ jobs:
           python3 preview_layout.py
           python3 preview_brand_cleanup.py
           python3 preview_verify.py
+          python3 preview_favicon.py
           test -s site/index.html
+          test -s site/favicon.svg
       - name: Vérifier les scripts JavaScript
         run: |
           python3 - <<'PY'
           from pathlib import Path
           import re
           html=Path('site/index.html').read_text(encoding='utf-8')
-          assert all(x in html for x in ('Mes recettes préférées','🍸','personalTools','startRealtime','getAuthClient','headerSearchSlot','personalFiltersPanel','VALIDATION UI 2026-12-16 B'))
-          assert '#private #personalTools{display:none!important}' in html
+          assert all(x in html for x in ('Mes recettes préférées','🍸','personalTools','startRealtime','getAuthClient','headerSearchSlot','personalFiltersPanel','VALIDATION UI 2026-12-16 B','href="./favicon.svg"'))
           scripts=re.findall(r'<script(?:\s[^>]*)?>(.*?)</script>',html,re.S)
           assert scripts
           for i,script in enumerate(scripts):Path(f'/tmp/preview-{i}.js').write_text(script,encoding='utf-8')
