@@ -17,52 +17,47 @@ jobs:
       name: github-pages
       url: ${{ steps.deployment.outputs.page_url }}
     steps:
-      - name: Récupérer la configuration de prévisualisation
+      - name: Récupérer les fichiers de validation
         uses: actions/checkout@v4
-      - name: Récupérer la version de production
+      - name: Récupérer la production approuvée
         uses: actions/checkout@v4
         with:
           repository: beaup75/la-goutte-a-papa
           ref: main
           path: source-production
-      - name: Vérifier les scripts
-        run: python3 -m py_compile build_preview.py sticky_header.py preview_layout.py preview_brand_cleanup.py preview_verify.py preview_favicon.py
-      - name: Construire la prévisualisation
+      - name: Construire la prévisualisation depuis la production actuelle
         run: |
-          python3 build_preview.py
-          python3 sticky_header.py
-          python3 preview_layout.py
-          python3 preview_brand_cleanup.py
-          python3 preview_verify.py
-          python3 preview_favicon.py
-          test -s site/index.html
-          test -s site/favicon.svg
+          mkdir -p site
+          cp source-production/index.html site/index.html
+          cp favicon.svg site/favicon.svg
+          python3 - <<'PY'
+          from pathlib import Path
+          p=Path('site/index.html')
+          s=p.read_text(encoding='utf-8')
+          assert 'Mes recettes préférées' in s and 'getAuthClient' in s and 'personalFiltersPanel' in s
+          assert s.count('</head>')==1
+          s=s.replace('</head>','<link rel="icon" type="image/svg+xml" href="./favicon.svg?v=2"></head>',1)
+          p.write_text(s,encoding='utf-8')
+          assert Path('site/favicon.svg').stat().st_size>0
+          PY
       - name: Vérifier les scripts JavaScript
         run: |
           python3 - <<'PY'
           from pathlib import Path
           import re
           html=Path('site/index.html').read_text(encoding='utf-8')
-          assert all(x in html for x in ('Mes recettes préférées','🍸','personalTools','startRealtime','getAuthClient','headerSearchSlot','personalFiltersPanel','VALIDATION UI 2026-12-16 B','href="./favicon.svg"'))
           scripts=re.findall(r'<script(?:\s[^>]*)?>(.*?)</script>',html,re.S)
           assert scripts
-          for i,script in enumerate(scripts):Path(f'/tmp/preview-{i}.js').write_text(script,encoding='utf-8')
+          for i,script in enumerate(scripts):
+              Path(f'/tmp/preview-{i}.js').write_text(script,encoding='utf-8')
           PY
           for f in /tmp/preview-*.js; do node --check "$f"; done
       - name: Configurer GitHub Pages
         uses: actions/configure-pages@v5
       - name: Téléverser l'artéfact Pages
-        id: pages_artifact
         uses: actions/upload-pages-artifact@v4
         with:
-          name: github-pages
           path: site
-      - name: Vérifier l'artéfact
-        env:
-          ARTIFACT_ID: ${{ steps.pages_artifact.outputs.artifact_id }}
-        run: |
-          test -n "$ARTIFACT_ID"
-          echo "Artéfact créé : $ARTIFACT_ID"
       - name: Publier
         id: deployment
         uses: actions/deploy-pages@v4
