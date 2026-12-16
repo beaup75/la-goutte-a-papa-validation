@@ -15,7 +15,8 @@ notice = ('<div role="status" style="position:sticky;top:0;z-index:10;'
           'color:#603a12;border-bottom:2px solid #a36a2a;'
           'font:600 13px system-ui,sans-serif">'
           '🟡 VALIDATION : base Supabase familiale partagée. '
-          'Toute modification des recettes affecte aussi le site officiel.'</n          '</div>')
+          'Toute modification des recettes affecte aussi le site officiel.'
+          '</div>')
 html = html.replace('<body>', '<body>' + notice, 1)
 output = Path('site')
 output.mkdir(exist_ok=True)
