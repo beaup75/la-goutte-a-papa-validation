@@ -1,0 +1,2 @@
+Publication demandée : intégrer dans GitHub Pages la version de production comme base, les collections personnelles, le pied de page unifié, le menu de profil et l'entête fixe.
+Ne pas modifier le dépôt de production.
