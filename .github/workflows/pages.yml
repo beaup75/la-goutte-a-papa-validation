@@ -25,17 +25,19 @@ jobs:
           repository: beaup75/la-goutte-a-papa
           ref: main
           path: source-production
-      - name: Vérifier le script de construction
-        run: python3 -m py_compile build_preview.py
+      - name: Vérifier les scripts de construction
+        run: python3 -m py_compile build_preview.py sticky_header.py
       - name: Construire depuis la production et ajouter les fonctions personnelles
         run: python3 build_preview.py
+      - name: Fixer l'entête de prévisualisation
+        run: python3 sticky_header.py
       - name: Vérifier le JavaScript généré
         run: |
           python3 - <<'PY'
           from pathlib import Path
           html = Path('site/index.html').read_text(encoding='utf-8')
           assert 'personalTools' in html and 'startRealtime' in html and 'getAuthClient' in html
-          assert 'PRÉVISUALISATION' in html
+          assert 'PRÉVISUALISATION' in html and 'position:sticky' in html
           Path('/tmp/preview.js').write_text(html.rsplit('<script>',1)[1].split('</script>',1)[0],encoding='utf-8')
           PY
           node --check /tmp/preview.js
