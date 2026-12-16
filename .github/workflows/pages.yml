@@ -25,8 +25,20 @@ jobs:
           repository: beaup75/la-goutte-a-papa
           ref: validation
           path: source-validation
+      - name: Vérifier le script de construction
+        run: python3 -m py_compile build_preview.py
       - name: Construire la prévisualisation fonctionnelle
         run: python3 build_preview.py
+      - name: Vérifier le JavaScript généré
+        run: |
+          python3 - <<'PY'
+          from pathlib import Path
+          html = Path('site/index.html').read_text(encoding='utf-8')
+          assert 'personalTools' in html and 'startRealtime' in html
+          assert html.count('})();') == 1
+          Path('/tmp/preview.js').write_text(html.rsplit('<script>',1)[1].split('</script>',1)[0],encoding='utf-8')
+          PY
+          node --check /tmp/preview.js
       - name: Configurer GitHub Pages
         uses: actions/configure-pages@v5
       - name: Préparer le site
