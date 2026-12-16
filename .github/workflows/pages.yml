@@ -19,23 +19,23 @@ jobs:
     steps:
       - name: Récupérer la configuration de prévisualisation
         uses: actions/checkout@v4
-      - name: Récupérer la branche validation de La Goutte à Papa
+      - name: Récupérer la version de production de La Goutte à Papa
         uses: actions/checkout@v4
         with:
           repository: beaup75/la-goutte-a-papa
-          ref: validation
-          path: source-validation
+          ref: main
+          path: source-production
       - name: Vérifier le script de construction
         run: python3 -m py_compile build_preview.py
-      - name: Construire la prévisualisation fonctionnelle
+      - name: Construire depuis la production et ajouter les fonctions personnelles
         run: python3 build_preview.py
       - name: Vérifier le JavaScript généré
         run: |
           python3 - <<'PY'
           from pathlib import Path
           html = Path('site/index.html').read_text(encoding='utf-8')
-          assert 'personalTools' in html and 'startRealtime' in html
-          assert html.count('})();') == 1
+          assert 'personalTools' in html and 'startRealtime' in html and 'getAuthClient' in html
+          assert 'PRÉVISUALISATION' in html
           Path('/tmp/preview.js').write_text(html.rsplit('<script>',1)[1].split('</script>',1)[0],encoding='utf-8')
           PY
           node --check /tmp/preview.js
