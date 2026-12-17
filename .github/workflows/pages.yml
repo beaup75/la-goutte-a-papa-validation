@@ -17,16 +17,19 @@ jobs:
       name: github-pages
       url: ${{ steps.deployment.outputs.page_url }}
     steps:
-      - uses: actions/checkout@v4
-      - uses: actions/checkout@v4
+      - name: Récupérer les fichiers de validation
+        uses: actions/checkout@v4
+      - name: Récupérer la production
+        uses: actions/checkout@v4
         with:
           repository: beaup75/la-goutte-a-papa
           ref: main
           path: source-production
-      - name: Construire la prévisualisation
+      - name: Construire la prévisualisation et le favicon
         run: |
           mkdir -p site
           cp source-production/index.html site/index.html
+          cp favicon.svg site/cocktail-icon-v5.svg
           cp favicon.svg site/favicon.svg
           python3 - <<'PY'
           from pathlib import Path
@@ -34,13 +37,27 @@ jobs:
           p=Path('site/index.html')
           s=p.read_text(encoding='utf-8')
           assert 'Mes recettes préférées' in s
-          s,n=re.subn(r'(Mes recettes préférées)\s*<span\s+style="color:var\(--gold\)"\s+aria-label="cocktail"\s+role="img">🍸</span>',r'\1',s,count=1)
-          assert n==1
-          s=re.sub(r'<link\s+rel="icon"[^>]*>', '', s)
-          s=s.replace('</head>','<link rel="icon" type="image/svg+xml" href="./favicon.svg?v=4"></head>',1)
+          # Ne modifier que le titre de la page, sans altérer les recettes.
+          s,n=re.subn(r'(Mes recettes préférées)\s*<span[^>]*aria-label="cocktail"[^>]*>🍸</span>',r'\1',s,count=1)
+          assert n==1,'Titre inattendu'
+          s=re.sub(r'<link\s+[^>]*rel=["\x27](?:shortcut icon|icon)["\x27][^>]*>', '', s, flags=re.I)
+          s=s.replace('<title>La Goutte à Papa</title>','<title>Mes recettes préférées</title>',1)
+          assert s.count('</head>')==1
+          s=s.replace('</head>','<link rel="icon" type="image/svg+xml" sizes="any" href="./cocktail-icon-v5.svg"><link rel="shortcut icon" type="image/svg+xml" href="./cocktail-icon-v5.svg"></head>',1)
           p.write_text(s,encoding='utf-8')
-          assert Path('site/favicon.svg').stat().st_size>0
+          assert Path('site/cocktail-icon-v5.svg').stat().st_size>0
+          assert 'cocktail-icon-v5.svg' in s
           PY
+      - name: Vérifier les scripts
+        run: |
+          python3 - <<'PY'
+          from pathlib import Path
+          import re
+          html=Path('site/index.html').read_text(encoding='utf-8')
+          scripts=re.findall(r'<script(?:\s[^>]*)?>(.*?)</script>',html,re.S)
+          for i,script in enumerate(scripts):Path(f'/tmp/preview-{i}.js').write_text(script,encoding='utf-8')
+          PY
+          for f in /tmp/preview-*.js; do node --check "$f"; done
       - uses: actions/configure-pages@v5
       - uses: actions/upload-pages-artifact@v4
         with:
