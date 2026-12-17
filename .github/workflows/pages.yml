@@ -11,11 +11,8 @@ concurrency:
   group: pages
   cancel-in-progress: false
 jobs:
-  deploy:
+  build:
     runs-on: ubuntu-latest
-    environment:
-      name: github-pages
-      url: ${{ steps.deployment.outputs.page_url }}
     steps:
       - name: Récupérer les fichiers de validation
         uses: actions/checkout@v4
@@ -37,16 +34,14 @@ jobs:
           p=Path('site/index.html')
           s=p.read_text(encoding='utf-8')
           assert 'Mes recettes préférées' in s
-          # Ne modifier que le titre de la page, sans altérer les recettes.
           s,n=re.subn(r'(Mes recettes préférées)\s*<span[^>]*aria-label="cocktail"[^>]*>🍸</span>',r'\1',s,count=1)
           assert n==1,'Titre inattendu'
           s=re.sub(r'<link\s+[^>]*rel=["\x27](?:shortcut icon|icon)["\x27][^>]*>', '', s, flags=re.I)
           s=s.replace('<title>La Goutte à Papa</title>','<title>Mes recettes préférées</title>',1)
           assert s.count('</head>')==1
-          s=s.replace('</head>','<link rel="icon" type="image/svg+xml" sizes="any" href="./cocktail-icon-v5.svg"><link rel="shortcut icon" type="image/svg+xml" href="./cocktail-icon-v5.svg"></head>',1)
+          s=s.replace('</head>','<link rel="icon" type="image/svg+xml" sizes="any" href="./cocktail-icon-v5.svg"></head>',1)
           p.write_text(s,encoding='utf-8')
           assert Path('site/cocktail-icon-v5.svg').stat().st_size>0
-          assert 'cocktail-icon-v5.svg' in s
           PY
       - name: Vérifier les scripts
         run: |
@@ -58,9 +53,27 @@ jobs:
           for i,script in enumerate(scripts):Path(f'/tmp/preview-{i}.js').write_text(script,encoding='utf-8')
           PY
           for f in /tmp/preview-*.js; do node --check "$f"; done
-      - uses: actions/configure-pages@v5
-      - uses: actions/upload-pages-artifact@v4
+      - name: Configurer Pages
+        uses: actions/configure-pages@v5
+      - name: Téléverser l'artéfact Pages
+        id: pages_upload
+        uses: actions/upload-pages-artifact@v4
         with:
+          name: github-pages
           path: site
-      - id: deployment
+      - name: Vérifier la création de l'artéfact
+        env:
+          ARTIFACT_ID: ${{ steps.pages_upload.outputs.artifact_id }}
+        run: |
+          test -n "$ARTIFACT_ID"
+          echo "Artéfact github-pages créé : $ARTIFACT_ID"
+  deploy:
+    needs: build
+    runs-on: ubuntu-latest
+    environment:
+      name: github-pages
+      url: ${{ steps.deployment.outputs.page_url }}
+    steps:
+      - name: Publier sur GitHub Pages
+        id: deployment
         uses: actions/deploy-pages@v4
