@@ -14,59 +14,69 @@ jobs:
   build:
     runs-on: ubuntu-latest
     steps:
-      - name: Récupérer les fichiers de validation
-        uses: actions/checkout@v4
-      - name: Récupérer la production
-        uses: actions/checkout@v4
+      - uses: actions/checkout@v4
+      - uses: actions/checkout@v4
         with:
           repository: beaup75/la-goutte-a-papa
           ref: main
           path: source-production
-      - name: Construire la prévisualisation et le favicon
+      - name: Construire les icones Safari et la previsualisation
         run: |
           mkdir -p site
           cp source-production/index.html site/index.html
-          cp favicon.svg site/cocktail-icon-v5.svg
-          cp favicon.svg site/favicon.svg
+          cp favicon.svg site/cocktail-icon-v6.svg
+          python3 -m pip install --quiet cairosvg pillow
           python3 - <<'PY'
           from pathlib import Path
-          import re
+          from io import BytesIO
+          import re,cairosvg
+          from PIL import Image
           p=Path('site/index.html')
           s=p.read_text(encoding='utf-8')
           assert 'Mes recettes préférées' in s
-          s,n=re.subn(r'(Mes recettes préférées)\s*<span[^>]*aria-label="cocktail"[^>]*>🍸</span>',r'\1',s,count=1)
-          assert n==1,'Titre inattendu'
-          s=re.sub(r'<link\s+[^>]*rel=["\x27](?:shortcut icon|icon)["\x27][^>]*>', '', s, flags=re.I)
-          s=s.replace('<title>La Goutte à Papa</title>','<title>Mes recettes préférées</title>',1)
-          assert s.count('</head>')==1
-          s=s.replace('</head>','<link rel="icon" type="image/svg+xml" sizes="any" href="./cocktail-icon-v5.svg"></head>',1)
+          s,n=re.subn(r'(Mes recettes préférées)\s*<span[^>]*aria-label="cocktail"[^>]*>\s*🍸\s*</span>',r'\1',s,count=1)
+          assert n==1,'Titre avec cocktail non reconnu'
+          s=re.sub(r'<link\b[^>]*\brel=["\x27](?:shortcut icon|icon|apple-touch-icon)["\x27][^>]*>', '', s, flags=re.I)
+          s,n=re.subn(r'<title>[^<]*</title>','<title>Mes recettes préférées</title>',s,count=1)
+          assert n==1
+          links=('<link rel="icon" type="image/x-icon" href="./cocktail-v6.ico">'
+                 '<link rel="icon" type="image/png" sizes="32x32" href="./cocktail-v6-32.png">'
+                 '<link rel="icon" type="image/svg+xml" sizes="any" href="./cocktail-icon-v6.svg">'
+                 '<link rel="apple-touch-icon" sizes="180x180" href="./cocktail-v6-180.png">')
+          s=s.replace('</head>',links+'</head>',1)
           p.write_text(s,encoding='utf-8')
-          assert Path('site/cocktail-icon-v5.svg').stat().st_size>0
+          svg=Path('favicon.svg').read_bytes()
+          def raster(size):
+              return Image.open(BytesIO(cairosvg.svg2png(bytestring=svg,output_width=size,output_height=size))).convert('RGBA')
+          raster(32).save('site/cocktail-v6-32.png')
+          raster(180).save('site/cocktail-v6-180.png')
+          raster(64).save('site/cocktail-v6.ico',format='ICO',sizes=[(16,16),(32,32),(48,48),(64,64)])
+          for f in ('cocktail-v6-32.png','cocktail-v6-180.png','cocktail-v6.ico','cocktail-icon-v6.svg'):
+              assert Path('site',f).stat().st_size>0,f
+          assert 'Mes recettes préférées <span' not in s
           PY
-      - name: Vérifier les scripts
+      - name: Verifier le JavaScript et les liens d'icones
         run: |
           python3 - <<'PY'
           from pathlib import Path
           import re
           html=Path('site/index.html').read_text(encoding='utf-8')
+          assert '<title>Mes recettes préférées</title>' in html
+          assert 'cocktail-v6.ico' in html
           scripts=re.findall(r'<script(?:\s[^>]*)?>(.*?)</script>',html,re.S)
           for i,script in enumerate(scripts):Path(f'/tmp/preview-{i}.js').write_text(script,encoding='utf-8')
           PY
           for f in /tmp/preview-*.js; do node --check "$f"; done
-      - name: Configurer Pages
-        uses: actions/configure-pages@v5
-      - name: Téléverser l'artéfact Pages
-        id: pages_upload
+      - uses: actions/configure-pages@v5
+      - id: pages_upload
         uses: actions/upload-pages-artifact@v4
         with:
           name: github-pages
           path: site
-      - name: Vérifier la création de l'artéfact
+      - name: Verifier l'artefact
         env:
           ARTIFACT_ID: ${{ steps.pages_upload.outputs.artifact_id }}
-        run: |
-          test -n "$ARTIFACT_ID"
-          echo "Artéfact github-pages créé : $ARTIFACT_ID"
+        run: test -n "$ARTIFACT_ID"
   deploy:
     needs: build
     runs-on: ubuntu-latest
@@ -74,6 +84,5 @@ jobs:
       name: github-pages
       url: ${{ steps.deployment.outputs.page_url }}
     steps:
-      - name: Publier sur GitHub Pages
-        id: deployment
+      - id: deployment
         uses: actions/deploy-pages@v4
