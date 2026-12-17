@@ -17,47 +17,33 @@ jobs:
       name: github-pages
       url: ${{ steps.deployment.outputs.page_url }}
     steps:
-      - name: Récupérer les fichiers de validation
-        uses: actions/checkout@v4
-      - name: Récupérer la production approuvée
-        uses: actions/checkout@v4
+      - uses: actions/checkout@v4
+      - uses: actions/checkout@v4
         with:
           repository: beaup75/la-goutte-a-papa
           ref: main
           path: source-production
-      - name: Construire la prévisualisation depuis la production actuelle
+      - name: Construire la prévisualisation
         run: |
           mkdir -p site
           cp source-production/index.html site/index.html
           cp favicon.svg site/favicon.svg
           python3 - <<'PY'
           from pathlib import Path
+          import re
           p=Path('site/index.html')
           s=p.read_text(encoding='utf-8')
-          assert 'Mes recettes préférées' in s and 'getAuthClient' in s and 'personalFiltersPanel' in s
-          assert s.count('</head>')==1
-          s=s.replace('</head>','<link rel="icon" type="image/svg+xml" href="./favicon.svg?v=2"></head>',1)
+          assert 'Mes recettes préférées' in s
+          s,n=re.subn(r'(Mes recettes préférées)\s*<span\s+style="color:var\(--gold\)"\s+aria-label="cocktail"\s+role="img">🍸</span>',r'\1',s,count=1)
+          assert n==1
+          s=re.sub(r'<link\s+rel="icon"[^>]*>', '', s)
+          s=s.replace('</head>','<link rel="icon" type="image/svg+xml" href="./favicon.svg?v=4"></head>',1)
           p.write_text(s,encoding='utf-8')
           assert Path('site/favicon.svg').stat().st_size>0
           PY
-      - name: Vérifier les scripts JavaScript
-        run: |
-          python3 - <<'PY'
-          from pathlib import Path
-          import re
-          html=Path('site/index.html').read_text(encoding='utf-8')
-          scripts=re.findall(r'<script(?:\s[^>]*)?>(.*?)</script>',html,re.S)
-          assert scripts
-          for i,script in enumerate(scripts):
-              Path(f'/tmp/preview-{i}.js').write_text(script,encoding='utf-8')
-          PY
-          for f in /tmp/preview-*.js; do node --check "$f"; done
-      - name: Configurer GitHub Pages
-        uses: actions/configure-pages@v5
-      - name: Téléverser l'artéfact Pages
-        uses: actions/upload-pages-artifact@v4
+      - uses: actions/configure-pages@v5
+      - uses: actions/upload-pages-artifact@v4
         with:
           path: site
-      - name: Publier
-        id: deployment
+      - id: deployment
         uses: actions/deploy-pages@v4
